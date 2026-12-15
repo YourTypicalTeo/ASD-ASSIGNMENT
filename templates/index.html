@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Demertzidis Bikes – Ηλεκτρονικό Κατάστημα Ποδηλάτων</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Μετάβαση στο κυρίως περιεχόμενο</a>
+
+    <header class="site-header">
+        <div class="container header-inner">
+            <div class="brand">
+                <a href="#catalog-section" class="brand-logo">Demertzidis Bikes</a>
+                <p class="brand-tagline">Ποδήλατα, Ανταλλακτικά &amp; Εξοπλισμός</p>
+            </div>
+            <nav aria-label="Κύρια πλοήγηση" class="main-nav">
+                <ul>
+                    <li><a href="#catalog-section">Κατάλογος Ποδηλάτων</a></li>
+                    <li><a href="#checkout-section">Καλάθι &amp; Παραγγελία (<span id="nav-cart-count">0</span>)</a></li>
+                    <li><a href="#manage-order-section">Οι Παραγγελίες μου</a></li>
+                    <li><a href="#info-section">Πληροφορίες &amp; Επικοινωνία</a></li>
+                </ul>
+            </nav>
+        </div>
+    </header>
+
+    <main id="main-content" class="container">
+        <!-- Εργασία 1: Αναζήτηση & Φιλτράρισμα Ποδηλάτων -->
+        <section id="catalog-section" class="card-section" aria-labelledby="catalog-heading">
+            <h1 id="catalog-heading">Κατάλογος Ποδηλάτων</h1>
+            <p class="section-subtitle">Αναζητήστε ανά μοντέλο, κατασκευαστή (CUBE, IDEAL) ή μέγιστη τιμή.</p>
+
+            <form id="filter-form" class="filter-grid" aria-label="Φίλτρα αναζήτησης ποδηλάτων">
+                <div class="form-group">
+                    <label for="search-input">Αναζήτηση μοντέλου</label>
+                    <input type="text" id="search-input" name="search" placeholder="π.χ. CUBE, Aim, Stroker...">
+                </div>
+
+                <div class="form-group">
+                    <label for="brand-select">Κατασκευαστής</label>
+                    <select id="brand-select" name="brand">
+                        <option value="">Όλοι οι κατασκευαστές</option>
+                        <option value="CUBE">CUBE</option>
+                        <option value="IDEAL">IDEAL</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="category-select">Κατηγορία</label>
+                    <select id="category-select" name="category">
+                        <option value="">Όλες οι κατηγορίες</option>
+                        <option value="Mountain (MTB)">Mountain (MTB)</option>
+                        <option value="Trekking">Trekking</option>
+                        <option value="Πόλης">Πόλης</option>
+                        <option value="Παιδικά">Παιδικά</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="max-price-input">Μέγιστη τιμή (€)</label>
+                    <input type="number" id="max-price-input" name="max_price" min="1" step="1" placeholder="π.χ. 600">
+                </div>
+
+                <div class="filter-actions">
+                    <button type="submit" class="btn btn-primary">Αναζήτηση</button>
+                    <button type="button" id="reset-filters-btn" class="btn btn-secondary">Καθαρισμός</button>
+                </div>
+            </form>
+
+            <div id="catalog-status" class="status-text" role="status" aria-live="polite"></div>
+            <div id="products-grid" class="products-grid"></div>
+        </section>
+
+        <!-- Εργασία 2: Καλάθι Αγορών & Ολοκλήρωση Παραγγελίας -->
+        <section id="checkout-section" class="card-section" aria-labelledby="checkout-heading">
+            <h2 id="checkout-heading">Καλάθι Αγορών &amp; Ολοκλήρωση Παραγγελίας</h2>
+
+            <div id="cart-empty-msg" class="info-box">
+                Το καλάθι σας είναι άδειο. Επιλέξτε «Προσθήκη στο καλάθι» σε ένα διαθέσιμο ποδήλατο από τον κατάλογο.
+            </div>
+
+            <div id="cart-filled-container" class="hidden">
+                <div class="cart-summary-box">
+                    <h3 id="cart-product-title">Επιλεγμένο Ποδήλατο</h3>
+                    <p id="cart-product-details"></p>
+
+                    <div class="quantity-row">
+                        <label for="order-quantity">Ποσότητα (τεμ.):</label>
+                        <input type="number" id="order-quantity" min="1" max="10" value="1">
+                        <button type="button" id="remove-cart-btn" class="btn btn-danger-outline">Αφαίρεση</button>
+                    </div>
+
+                    <div class="totals-box" aria-live="polite">
+                        <p>Υποσύνολο: <strong id="cart-subtotal">0,00 €</strong></p>
+                        <p>Μεταφορικά (Δωρεάν άνω των 100€): <strong id="cart-shipping">0,00 €</strong></p>
+                        <p class="total-line">Τελικό Σύνολο: <strong id="cart-total">0,00 €</strong></p>
+                    </div>
+                </div>
+
+                <form id="order-form" class="stacked-form" novalidate>
+                    <h3>Στοιχεία Αποστολής</h3>
+
+                    <div class="form-group">
+                        <label for="customer-name">Ονοματεπώνυμο *</label>
+                        <input type="text" id="customer-name" required minlength="3" placeholder="π.χ. Νίκος Παπαδόπουλος">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="customer-email">Email επικοινωνίας *</label>
+                        <input type="email" id="customer-email" required placeholder="π.χ. nikos@example.gr">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="customer-phone">Τηλέφωνο επικοινωνίας *</label>
+                        <input type="tel" id="customer-phone" required placeholder="π.χ. 6971234567">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="shipping-address">Πλήρης διεύθυνση αποστολής *</label>
+                        <input type="text" id="shipping-address" required minlength="5" placeholder="Οδός, Αριθμός, Πόλη, Τ.Κ.">
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-large">Ολοκλήρωση Παραγγελίας</button>
+                </form>
+            </div>
+
+            <div id="order-feedback" class="feedback-banner hidden" role="alert" aria-live="assertive"></div>
+        </section>
+
+        <!-- Διαχείριση Παραγγελίας (GET / PUT / DELETE) -->
+        <section id="manage-order-section" class="card-section" aria-labelledby="manage-heading">
+            <h2 id="manage-heading">Αναζήτηση, Τροποποίηση ή Ακύρωση Παραγγελίας</h2>
+            <p class="section-subtitle">Εισάγετε τον κωδικό παραγγελίας σας (π.χ. <strong>1</strong> για τη δοκιμαστική παραγγελία) ώστε να δείτε ή να ενημερώσετε τα στοιχεία της.</p>
+
+            <form id="lookup-order-form" class="inline-lookup-form">
+                <div class="form-group">
+                    <label for="lookup-order-id">Κωδικός Παραγγελίας (#)</label>
+                    <input type="number" id="lookup-order-id" min="1" required placeholder="π.χ. 1">
+                </div>
+                <button type="submit" class="btn btn-primary">Αναζήτηση Παραγγελίας</button>
+            </form>
+
+            <div id="lookup-feedback" class="feedback-banner hidden" role="alert"></div>
+
+            <div id="order-details-card" class="order-manage-box hidden">
+                <h3 id="managed-order-header">Παραγγελία</h3>
+                <p id="managed-order-summary"></p>
+
+                <form id="update-order-form" class="stacked-form">
+                    <div class="form-group">
+                        <label for="update-address">Νέα διεύθυνση αποστολής</label>
+                        <input type="text" id="update-address" required minlength="5">
+                    </div>
+                    <div class="form-group">
+                        <label for="update-phone">Νέο τηλέφωνο επικοινωνίας</label>
+                        <input type="tel" id="update-phone" required>
+                    </div>
+                    <div class="button-row">
+                        <button type="submit" class="btn btn-primary">Αποθήκευση Αλλαγών</button>
+                        <button type="button" id="cancel-order-btn" class="btn btn-danger">Ακύρωση Παραγγελίας</button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- Εργασία 3: Πληροφορίες Καταστήματος & Φόρμα Επικοινωνίας -->
+        <section id="info-section" class="card-section" aria-labelledby="info-heading">
+            <h2 id="info-heading">Πληροφορίες Καταστήματος, Αποστολή &amp; Επικοινωνία</h2>
+
+            <div class="info-columns">
+                <article class="info-card">
+                    <h3>Τρόποι Αποστολής</h3>
+                    <p>Οι αποστολές πραγματοποιούνται πανελλαδικά εντός 1–3 εργάσιμων ημερών μέσω συνεργαζόμενης μεταφορικής εταιρείας.</p>
+                    <ul>
+                        <li><strong>Δωρεάν μεταφορικά</strong> για παραγγελίες άνω των 100,00 €.</li>
+                        <li>Για παραγγελίες κάτω των 100,00 €, το κόστος αποστολής ανέρχεται σε 10,00 €.</li>
+                        <li>Δυνατότητα δωρεάν παραλαβής από το φυσικό μας κατάστημα.</li>
+                    </ul>
+                </article>
+
+                <article class="info-card">
+                    <h3>Τρόποι Πληρωμής &amp; Επιστροφές</h3>
+                    <ul>
+                        <li><strong>Αντικαταβολή</strong> κατά την παράδοση στον χώρο σας.</li>
+                        <li><strong>Τραπεζική κατάθεση</strong> σε εταιρικό λογαριασμό.</li>
+                        <li><strong>Πληρωμή στο κατάστημα</strong> με μετρητά ή κάρτα.</li>
+                        <li>Δικαίωμα υπαναχώρησης και επιστροφής εντός 14 ημερολογιακών ημερών.</li>
+                    </ul>
+                    <p>Τηλέφωνο εξυπηρέτησης: <a href="tel:+302100000000" class="inline-link">210 0000000</a> (Δευτ.–Παρ. 09:00–17:00).</p>
+                </article>
+            </div>
+
+            <form id="inquiry-form" class="stacked-form inquiry-box" novalidate>
+                <h3>Φόρμα Επικοινωνίας</h3>
+
+                <div class="form-group">
+                    <label for="inquiry-name">Το όνομά σας *</label>
+                    <input type="text" id="inquiry-name" required minlength="2">
+                </div>
+
+                <div class="form-group">
+                    <label for="inquiry-email">Το email σας *</label>
+                    <input type="email" id="inquiry-email" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="inquiry-subject">Θέμα *</label>
+                    <input type="text" id="inquiry-subject" required minlength="3" placeholder="π.χ. Διαθεσιμότητα μεγέθους σκελετού">
+                </div>
+
+                <div class="form-group">
+                    <label for="inquiry-message">Μήνυμα *</label>
+                    <textarea id="inquiry-message" rows="4" required minlength="10"></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-primary">Αποστολή Μηνύματος</button>
+            </form>
+
+            <div id="inquiry-feedback" class="feedback-banner hidden" role="alert"></div>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <div class="container">
+            <p>Demertzidis Bikes – Ανασχεδιασμένη Εφαρμογή Εργασίας ΑΣΔ (Χαροκόπειο Πανεπιστήμιο)</p>
+        </div>
+    </footer>
+
+    <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
