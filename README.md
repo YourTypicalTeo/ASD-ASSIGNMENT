@@ -7,7 +7,7 @@
 * Γεώργιος Λάσκαρης (it2023140)
 
 ## Εκκίνηση στο GitHub Codespaces (2 εντολές)
-
+QASE TESTS: https://app.qase.io/public/report/200f60686d68782361407d6a7e530fa6520e9264
 ```bash
 pip install -r requirements.txt && python init_db.py
 python app.py
