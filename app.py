@@ -1,7 +1,7 @@
 import os
 import re
 import sqlite3
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, Response, jsonify, render_template, request
 from init_db import DB_NAME, init_database
 
 app = Flask(__name__)
@@ -17,7 +17,6 @@ def get_db_connection():
     return conn
 
 
-# Εξασφαλίζει ότι η βάση υπάρχει κατά την εκκίνηση
 if not os.path.exists(DB_NAME):
     init_database()
 
@@ -27,21 +26,27 @@ def index():
     return render_template("index.html")
 
 
-# 1. GET /api/products -> Αναζήτηση & φιλτράρισμα προϊόντων (Εργασία 1)
+@app.route("/robots.txt")
+def robots_txt():
+    return Response("User-agent: *\nAllow: /\n", mimetype="text/plain")
+
+
+# 1. GET /api/products -> Αναζήτηση, φιλτράρισμα & ταξινόμηση προϊόντων (Εργασία 1)
 @app.route("/api/products", methods=["GET"])
 def get_products():
     search = request.args.get("search", "").strip()
     brand = request.args.get("brand", "").strip()
     category = request.args.get("category", "").strip()
     max_price_raw = request.args.get("max_price", "").strip()
+    sort_by = request.args.get("sort", "default").strip()
 
     query = "SELECT * FROM products WHERE 1=1"
     params = []
 
     if search:
-        query += " AND (name LIKE ? OR description LIKE ? OR brand LIKE ?)"
+        query += " AND (name LIKE ? OR description LIKE ? OR brand LIKE ? OR category LIKE ?)"
         like_term = f"%{search}%"
-        params.extend([like_term, like_term, like_term])
+        params.extend([like_term, like_term, like_term, like_term])
 
     if brand:
         query += " AND brand = ?"
@@ -61,7 +66,12 @@ def get_products():
         except ValueError:
             return jsonify({"error": "Μη έγκυρη τιμή φίλτρου κόστους."}), 400
 
-    query += " ORDER BY id ASC"
+    sort_map = {
+        "price_asc": "ORDER BY price ASC",
+        "price_desc": "ORDER BY price DESC",
+        "default": "ORDER BY id ASC"
+    }
+    query += " " + sort_map.get(sort_by, "ORDER BY id ASC")
 
     conn = get_db_connection()
     rows = conn.execute(query, params).fetchall()
@@ -85,7 +95,6 @@ def create_order():
     customer_phone = str(data.get("customer_phone", "")).strip()
     shipping_address = str(data.get("shipping_address", "")).strip()
 
-    # Έλεγχος στοιχείων στον server (Server-side validation)
     if not isinstance(product_id, int):
         return jsonify({"error": "Επιλέξτε ένα έγκυρο ποδήλατο."}), 400
 
@@ -134,7 +143,6 @@ def create_order():
     ))
     order_id = cursor.lastrowid
 
-    # Μείωση αποθέματος
     cursor.execute(
         "UPDATE products SET stock = stock - ? WHERE id = ?;",
         (quantity, product_id)

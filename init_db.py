@@ -6,11 +6,8 @@ DB_NAME = "shop.db"
 def init_database():
     conn = sqlite3.connect(DB_NAME)
     cursor = conn.cursor()
-
-    # Ενεργοποίηση ελέγχου ξένων κλειδιών (Foreign Keys) στη SQLite
     cursor.execute("PRAGMA foreign_keys = ON;")
 
-    # 1. Πίνακας Προϊόντων (Ποδήλατα)
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS products (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -20,11 +17,15 @@ def init_database():
             price REAL NOT NULL CHECK(price > 0),
             stock INTEGER NOT NULL CHECK(stock >= 0),
             frame_size TEXT NOT NULL,
+            color_name TEXT NOT NULL,
+            color_hex TEXT NOT NULL,
+            gears TEXT NOT NULL,
+            brakes TEXT NOT NULL,
+            image_url TEXT NOT NULL,
             description TEXT NOT NULL
         );
     """)
 
-    # 2. Πίνακας Παραγγελιών (συνδέεται με τον πίνακα products)
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS orders (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -42,7 +43,6 @@ def init_database():
         );
     """)
 
-    # 3. Πίνακας Αιτημάτων Επικοινωνίας (για την Εργασία 3 - Πληροφορίες & Επικοινωνία)
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS inquiries (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -54,10 +54,23 @@ def init_database():
         );
     """)
 
-    # Έλεγχος αν υπάρχουν ήδη προϊόντα ώστε να μη διπλοεγγράφονται
     cursor.execute("SELECT COUNT(*) FROM products;")
     if cursor.fetchone()[0] == 0:
         sample_products = [
+            (
+                "IDEAL Strobe 27.5",
+                "IDEAL",
+                "Mountain (MTB)",
+                489.00,
+                6,
+                "M / L (46cm)",
+                "Satin Dark Blue",
+                "#1e3a5f",
+                "24 ταχ. Shimano",
+                "Υδραυλικά Δισκόφρενα",
+                "/static/images/strobe-275.jpg",
+                "Ποδήλατο βουνού 27,5 ιντσών ελληνικής σχεδίασης με ενισχυμένο σκελετό αλουμινίου, εμπρόσθια ανάρτηση με κλείδωμα και αξιόπιστη μετάδοση Shimano."
+            ),
             (
                 "CUBE Aim Pro 29",
                 "CUBE",
@@ -65,7 +78,12 @@ def init_database():
                 549.00,
                 5,
                 "M / L (19\")",
-                "Ποδήλατο βουνού 29 ιντσών με σκελετό αλουμινίου Lite, υδραυλικά δισκόφρενα και ανάρτηση SR Suntour 100mm."
+                "Satin Anthracite",
+                "#334155",
+                "16 ταχ. Shimano",
+                "Υδραυλικά Δισκόφρενα",
+                "/static/images/cube-aim.jpg",
+                "Στιβαρό hardtail MTB 29\" με σκελετό Aluminium Lite, ανάρτηση SR Suntour 100mm και εσωτερική δρομολόγηση καλωδίων για απαιτητικά μονοπάτια."
             ),
             (
                 "CUBE Nature EXC",
@@ -74,34 +92,54 @@ def init_database():
                 789.00,
                 3,
                 "L (54cm)",
-                "Ευέλικτο ποδήλατο trekking για άσφαλτο και χωματόδρομο, με 30 ταχύτητες Shimano Deore και κλείδωμα ανάρτησης."
-            ),
-            (
-                "IDEAL Stroker 29",
-                "IDEAL",
-                "Mountain (MTB)",
-                469.00,
-                7,
-                "M (46cm)",
-                "Ελληνικής σχεδίασης MTB 29\" με 24 ταχύτητες Shimano Acera, ιδανικό για καθημερινή άθληση και μονοπάτια."
+                "Matte Black",
+                "#18181b",
+                "30 ταχ. Shimano Deore",
+                "Υδραυλικά Δισκόφρενα",
+                "/static/images/strobe-275.jpg",
+                "Ευέλικτο trekking για άσφαλτο και χωματόδρομο με αερανάρτηση, εργονομικές χειρολαβές και εξαιρετική γεωμετρία για μεγάλες αποστάσεις."
             ),
             (
                 "IDEAL Megisto",
                 "IDEAL",
-                "Trekking",
+                "Πόλης",
                 520.00,
                 4,
                 "M / L (50cm)",
-                "Άνετο ποδήλατο πόλης και εκδρομών με ρυθμιζόμενο λαιμό τιμονιού, 27 ταχύτητες και υδραυλικά δισκόφρενα."
+                "Turquoise Satin",
+                "#0f766e",
+                "27 ταχ. Shimano",
+                "Υδραυλικά Δισκόφρενα",
+                "/static/images/megisto.jpg",
+                "Άνετο ποδήλατο πόλης και εκδρομών με ρυθμιζόμενο λαιμό τιμονιού, ανατομική σέλα και ισχυρή πέδηση σε όλες τις καιρικές συνθήκες."
             ),
             (
                 "IDEAL Strobe 24",
                 "IDEAL",
                 "Παιδικά",
                 315.00,
-                6,
+                7,
                 "24\" (8-12 ετών)",
-                "Ελαφρύ παιδικό/εφηβικό ποδήλατο αλουμινίου με 21 ταχύτητες Shimano και εμπρόσθια ανάρτηση."
+                "Ocean Blue",
+                "#0369a1",
+                "21 ταχ. Shimano",
+                "Μηχανικά Δισκόφρενα",
+                "/static/images/strobe-24.jpg",
+                "Ελαφρύ εφηβικό ποδήλατο αλουμινίου με εμπρόσθια ανάρτηση και εύκολους λεβιέδες αλλαγής ταχυτήτων για ασφαλή οδήγηση."
+            ),
+            (
+                "IDEAL Strobe 20",
+                "IDEAL",
+                "Παιδικά",
+                275.00,
+                4,
+                "20\" (6-9 ετών)",
+                "Pearl Lilac",
+                "#7e22ce",
+                "7 ταχ. Shimano",
+                "V-Brakes Αλουμινίου",
+                "/static/images/strobe-20.jpg",
+                "Παιδικό ποδήλατο χαμηλού βάρους με σκελετό αλουμινίου, προστατευτικό αλυσίδας και εργονομικές μανέτες φρένων για μικρά χέρια."
             ),
             (
                 "IDEAL V-Track 16",
@@ -110,25 +148,23 @@ def init_database():
                 210.00,
                 0,
                 "16\" (4-6 ετών)",
-                "Παιδικό ποδήλατο εκμάθησης με βοηθητικές ρόδες, προστατευτικό αλυσίδας και εργονομικές μανέτες φρένων."
-            ),
-            (
-                "CUBE Ella Cruise Hybrid",
-                "CUBE",
-                "Πόλης",
-                640.00,
-                2,
-                "S / M (48cm)",
-                "Κλασικό ποδήλατο πόλης με χαμηλό σκελετό για εύκολη επιβίβαση, σχάρα αποσκευών, φτερά και φώτα LED."
+                "Racing Yellow",
+                "#ca8a04",
+                "1 ταχύτητα",
+                "V-Brakes + Κόντρα",
+                "/static/images/vtrack-16.jpg",
+                "Ποδήλατο εκμάθησης με αποσπώμενες βοηθητικές ρόδες, πλήρες κάλυμμα αλυσίδας και ανθεκτικά ελαστικά."
             )
         ]
 
         cursor.executemany("""
-            INSERT INTO products (name, brand, category, price, stock, frame_size, description)
-            VALUES (?, ?, ?, ?, ?, ?, ?);
+            INSERT INTO products (
+                name, brand, category, price, stock, frame_size,
+                color_name, color_hex, gears, brakes, image_url, description
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
         """, sample_products)
 
-        # Εισαγωγή μιας ενδεικτικής παραγγελίας για άμεση δοκιμή αναζήτησης/τροποποίησης
         cursor.execute("""
             INSERT INTO orders (
                 product_id, quantity, customer_name, customer_email,
@@ -137,12 +173,12 @@ def init_database():
             VALUES (?, ?, ?, ?, ?, ?, ?, ?);
         """, (
             1, 1, "Νίκος Παπαδόπουλος", "nikos.p@example.gr",
-            "6971234567", "Λεωφ. Θηβών 120, Περιστέρι", 0.0, 549.00
+            "6971234567", "Λεωφ. Θηβών 120, Περιστέρι", 0.0, 489.00
         ))
 
     conn.commit()
     conn.close()
-    print("Η βάση δεδομένων shop.db αρχικοποιήθηκε επιτυχώς με δοκιμαστικά δεδομένα.")
+    print("Η βάση δεδομένων shop.db αρχικοποιήθηκε επιτυχώς.")
 
 
 if __name__ == "__main__":
