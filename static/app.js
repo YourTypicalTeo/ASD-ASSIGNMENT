@@ -1,10 +1,9 @@
 let productsCache = [];
-let selectedProduct = null;
+let cart = []; // [{ product, quantity }]
 let currentModalProduct = null;
 let currentManagedOrderId = null;
 let lastCreatedOrderId = null;
 
-// Καθαρό SVG ποδηλάτου ως fallback σε περίπτωση που δεν φορτώσει εξωτερική εικόνα
 const BIKE_FALLBACK_SVG = "data:image/svg+xml;charset=UTF-8," + encodeURIComponent(`
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 220" fill="none">
   <rect width="360" height="220" rx="12" fill="#f3f4f6"/>
@@ -75,6 +74,11 @@ document.addEventListener("DOMContentLoaded", () => {
         closeAllOverlays();
         document.getElementById("catalog-section").scrollIntoView({ behavior: "smooth" });
     });
+    document.getElementById("continue-shopping-btn").addEventListener("click", () => {
+        closeAllOverlays();
+        document.getElementById("catalog-section").scrollIntoView({ behavior: "smooth" });
+    });
+    document.getElementById("clear-cart-btn").addEventListener("click", clearCart);
 
     // Modal controls
     document.getElementById("close-modal-btn").addEventListener("click", closeAllOverlays);
@@ -82,21 +86,16 @@ document.addEventListener("DOMContentLoaded", () => {
         if (currentModalProduct && currentModalProduct.stock > 0) {
             const chosen = currentModalProduct;
             closeAllOverlays();
-            selectForCart(chosen);
+            addToCart(chosen);
         }
     });
 
-    // Backdrop & Escape key (WCAG keyboard support)
+    // Backdrop & Escape key
     document.getElementById("overlay-backdrop").addEventListener("click", closeAllOverlays);
     document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") closeAllOverlays();
     });
 
-    // Quantity stepper
-    document.getElementById("qty-minus-btn").addEventListener("click", () => adjustQty(-1));
-    document.getElementById("qty-plus-btn").addEventListener("click", () => adjustQty(1));
-    document.getElementById("order-quantity").addEventListener("input", updateCartTotals);
-    document.getElementById("remove-cart-btn").addEventListener("click", clearCart);
     document.getElementById("order-form").addEventListener("submit", submitOrder);
 
     document.getElementById("manage-new-order-btn").addEventListener("click", () => {
@@ -286,7 +285,7 @@ async function loadProducts() {
 
             card.querySelector(".details-btn").addEventListener("click", () => openProductModal(product));
             if (inStock) {
-                card.querySelector(".buy-btn").addEventListener("click", () => selectForCart(product));
+                card.querySelector(".buy-btn").addEventListener("click", () => addToCart(product));
             }
             gridEl.appendChild(card);
         });
@@ -295,58 +294,117 @@ async function loadProducts() {
     }
 }
 
-// 2. Καλάθι & Παραγγελία (POST /api/orders)
-function selectForCart(product) {
-    selectedProduct = product;
+// 2. Καλάθι Πολλαπλών Ποδηλάτων & Παραγγελία (POST /api/orders)
+function addToCart(product) {
     hideBanner("order-feedback");
     document.getElementById("manage-new-order-btn").classList.add("hidden");
 
-    document.getElementById("cart-empty-msg").classList.add("hidden");
-    document.getElementById("cart-filled-container").classList.remove("hidden");
+    const maxAllowed = Math.min(product.stock, 10);
+    const existing = cart.find((item) => item.product.id === product.id);
 
-    const thumb = document.getElementById("cart-product-img");
-    thumb.src = product.image_url;
-    thumb.alt = product.name;
-    thumb.onerror = () => { thumb.src = BIKE_FALLBACK_SVG; };
+    if (existing) {
+        existing.product = product;
+        existing.quantity = Math.min(existing.quantity + 1, maxAllowed);
+    } else {
+        cart.push({ product, quantity: 1 });
+    }
 
-    document.getElementById("cart-product-title").textContent = product.name;
-    document.getElementById("cart-product-details").textContent =
-        `${product.color_name} • ${formatEuro(product.price)} / τεμ.`;
-
-    const qtyInput = document.getElementById("order-quantity");
-    qtyInput.value = 1;
-    qtyInput.max = Math.min(product.stock, 10);
-
-    updateCartTotals();
+    renderCart();
     openCartDrawer();
 }
 
-function adjustQty(delta) {
-    if (!selectedProduct) return;
-    const input = document.getElementById("order-quantity");
-    const maxAllowed = Math.min(selectedProduct.stock, 10);
-    let next = (parseInt(input.value, 10) || 1) + delta;
-    if (next < 1) next = 1;
-    if (next > maxAllowed) next = maxAllowed;
-    input.value = next;
-    updateCartTotals();
+function adjustItemQty(productId, delta) {
+    const item = cart.find((entry) => entry.product.id === productId);
+    if (!item) return;
+
+    const maxAllowed = Math.min(item.product.stock, 10);
+    const next = item.quantity + delta;
+    if (next < 1) {
+        removeCartItem(productId);
+        return;
+    }
+    item.quantity = Math.min(next, maxAllowed);
+    renderCart();
+}
+
+function setItemQty(productId, rawValue) {
+    const item = cart.find((entry) => entry.product.id === productId);
+    if (!item) return;
+
+    const maxAllowed = Math.min(item.product.stock, 10);
+    let parsed = parseInt(rawValue, 10);
+    if (isNaN(parsed) || parsed < 1) parsed = 1;
+    if (parsed > maxAllowed) parsed = maxAllowed;
+    item.quantity = parsed;
+    renderCart();
+}
+
+function removeCartItem(productId) {
+    cart = cart.filter((entry) => entry.product.id !== productId);
+    renderCart();
 }
 
 function clearCart() {
-    selectedProduct = null;
-    document.getElementById("nav-cart-count").textContent = "0";
-    document.getElementById("cart-filled-container").classList.add("hidden");
-    document.getElementById("cart-empty-msg").classList.remove("hidden");
+    cart = [];
+    renderCart();
 }
 
-function updateCartTotals() {
-    if (!selectedProduct) return;
-    let qty = parseInt(document.getElementById("order-quantity").value, 10);
-    if (isNaN(qty) || qty < 1) qty = 1;
+function renderCart() {
+    const listEl = document.getElementById("cart-items-list");
+    const emptyEl = document.getElementById("cart-empty-msg");
+    const filledEl = document.getElementById("cart-filled-container");
+    const badgeEl = document.getElementById("nav-cart-count");
 
-    document.getElementById("nav-cart-count").textContent = String(qty);
+    const totalItems = cart.reduce((sum, entry) => sum + entry.quantity, 0);
+    badgeEl.textContent = String(totalItems);
 
-    const subtotal = selectedProduct.price * qty;
+    if (cart.length === 0) {
+        listEl.innerHTML = "";
+        filledEl.classList.add("hidden");
+        emptyEl.classList.remove("hidden");
+        return;
+    }
+
+    emptyEl.classList.add("hidden");
+    filledEl.classList.remove("hidden");
+    listEl.innerHTML = "";
+
+    let subtotal = 0;
+
+    cart.forEach(({ product, quantity }) => {
+        const maxAllowed = Math.min(product.stock, 10);
+        const lineTotal = product.price * quantity;
+        subtotal += lineTotal;
+
+        const row = document.createElement("div");
+        row.className = "drawer-item-card";
+        row.innerHTML = `
+            <img src="${escapeHtml(product.image_url)}" alt="${escapeHtml(product.name)}" class="drawer-thumb">
+            <div class="drawer-item-info">
+                <h3>${escapeHtml(product.name)}</h3>
+                <p class="muted-text">${escapeHtml(product.color_name)} • ${formatEuro(product.price)} / τεμ.</p>
+                <div class="qty-control-row">
+                    <div class="qty-stepper">
+                        <button type="button" class="qty-btn qty-minus" aria-label="Μείωση ποσότητας για ${escapeHtml(product.name)}">−</button>
+                        <input type="number" class="qty-input" min="1" max="${maxAllowed}" value="${quantity}" aria-label="Ποσότητα για ${escapeHtml(product.name)}">
+                        <button type="button" class="qty-btn qty-plus" aria-label="Αύξηση ποσότητας για ${escapeHtml(product.name)}">+</button>
+                    </div>
+                    <button type="button" class="text-danger-btn item-remove-btn">Αφαίρεση</button>
+                </div>
+            </div>
+        `;
+
+        const img = row.querySelector("img");
+        img.onerror = () => { img.src = BIKE_FALLBACK_SVG; };
+
+        row.querySelector(".qty-minus").addEventListener("click", () => adjustItemQty(product.id, -1));
+        row.querySelector(".qty-plus").addEventListener("click", () => adjustItemQty(product.id, 1));
+        row.querySelector(".qty-input").addEventListener("change", (e) => setItemQty(product.id, e.target.value));
+        row.querySelector(".item-remove-btn").addEventListener("click", () => removeCartItem(product.id));
+
+        listEl.appendChild(row);
+    });
+
     const shipping = subtotal >= 100 ? 0 : 10;
     const total = subtotal + shipping;
 
@@ -357,11 +415,13 @@ function updateCartTotals() {
 
 async function submitOrder(e) {
     e.preventDefault();
-    if (!selectedProduct) return;
+    if (cart.length === 0) return;
 
     const payload = {
-        product_id: selectedProduct.id,
-        quantity: parseInt(document.getElementById("order-quantity").value, 10),
+        items: cart.map(({ product, quantity }) => ({
+            product_id: product.id,
+            quantity
+        })),
         customer_name: document.getElementById("customer-name").value.trim(),
         customer_email: document.getElementById("customer-email").value.trim(),
         customer_phone: document.getElementById("customer-phone").value.trim(),
@@ -384,7 +444,7 @@ async function submitOrder(e) {
         lastCreatedOrderId = data.order_id;
         showBanner(
             "order-feedback",
-            `${data.message} Κωδικός: #${data.order_id} • Σύνολο: ${formatEuro(data.total_price)}`,
+            `${data.message} Κωδικός: #${data.order_id} • Προϊόντα: ${data.items_count} • Σύνολο: ${formatEuro(data.total_price)}`,
             true
         );
         document.getElementById("manage-new-order-btn").classList.remove("hidden");
@@ -413,9 +473,13 @@ async function fetchOrderById(orderId) {
         const order = data.order;
         currentManagedOrderId = order.id;
 
+        const itemsLabel = (order.items || [])
+            .map((item) => `${item.product_name} (×${item.quantity})`)
+            .join(", ");
+
         document.getElementById("managed-order-status").textContent = order.status;
         document.getElementById("managed-order-header").textContent =
-            `Παραγγελία #${order.id} – ${order.product_name} (${order.quantity} τεμ.)`;
+            `Παραγγελία #${order.id} – ${itemsLabel}`;
         document.getElementById("managed-order-summary").textContent =
             `Πελάτης: ${order.customer_name} • Τελικό ποσό: ${formatEuro(order.total_price)}`;
 

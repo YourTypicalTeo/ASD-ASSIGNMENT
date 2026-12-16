@@ -1328,4 +1328,24 @@ textarea {
     .modal-body-grid {
         grid-template-columns: 1.05fr 0.95fr;
     }
+    /* Multi-item cart list */
+.cart-items-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.cart-items-list .drawer-item-card {
+    margin-bottom: 0;
+}
+
+.cart-actions-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 16px;
+}
 }

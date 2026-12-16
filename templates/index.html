@@ -398,7 +398,7 @@
     </div>
 
     <!-- Εργασία 2: Slide-over Καλάθι & Checkout Drawer -->
-    <div id="cart-drawer" class="cart-drawer hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+<div id="cart-drawer" class="cart-drawer hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
         <div class="drawer-header">
             <h2 id="drawer-title">Καλάθι &amp; Παραγγελία</h2>
             <button type="button" id="close-cart-btn" class="icon-close-btn" aria-label="Κλείσιμο καλαθιού">&times;</button>
@@ -407,26 +407,16 @@
         <div class="drawer-content">
             <div id="cart-empty-msg" class="empty-cart-box">
                 <p><strong>Το καλάθι σας είναι άδειο.</strong></p>
-                <p class="muted-text">Επιλέξτε ένα διαθέσιμο ποδήλατο από τον κατάλογο για να προχωρήσετε σε παραγγελία.</p>
+                <p class="muted-text">Επιλέξτε ένα ή περισσότερα διαθέσιμα ποδήλατα από τον κατάλογο για να προχωρήσετε σε παραγγελία.</p>
                 <button type="button" id="browse-from-cart-btn" class="btn btn-dark">Περιήγηση στον Κατάλογο</button>
             </div>
 
             <div id="cart-filled-container" class="hidden">
-                <div class="drawer-item-card">
-                    <img id="cart-product-img" src="" alt="" class="drawer-thumb">
-                    <div class="drawer-item-info">
-                        <h3 id="cart-product-title"></h3>
-                        <p id="cart-product-details" class="muted-text"></p>
-                        <div class="qty-control-row">
-                            <div class="qty-stepper">
-                                <button type="button" id="qty-minus-btn" class="qty-btn" aria-label="Μείωση ποσότητας">−</button>
-                                <label for="order-quantity" class="sr-only">Ποσότητα</label>
-                                <input type="number" id="order-quantity" min="1" max="10" value="1">
-                                <button type="button" id="qty-plus-btn" class="qty-btn" aria-label="Αύξηση ποσότητας">+</button>
-                            </div>
-                            <button type="button" id="remove-cart-btn" class="text-danger-btn">Αφαίρεση</button>
-                        </div>
-                    </div>
+                <div id="cart-items-list" class="cart-items-list"></div>
+
+                <div class="cart-actions-bar">
+                    <button type="button" id="continue-shopping-btn" class="btn btn-outline">+ Προσθήκη άλλου ποδηλάτου</button>
+                    <button type="button" id="clear-cart-btn" class="text-danger-btn">Άδειασμα καλαθιού</button>
                 </div>
 
                 <div class="drawer-totals" aria-live="polite">

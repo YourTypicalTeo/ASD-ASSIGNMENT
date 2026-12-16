@@ -29,8 +29,6 @@ def init_database():
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS orders (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            product_id INTEGER NOT NULL,
-            quantity INTEGER NOT NULL CHECK(quantity > 0),
             customer_name TEXT NOT NULL,
             customer_email TEXT NOT NULL,
             customer_phone TEXT NOT NULL,
@@ -38,7 +36,18 @@ def init_database():
             shipping_cost REAL NOT NULL DEFAULT 0.0,
             total_price REAL NOT NULL,
             status TEXT NOT NULL DEFAULT 'Καταχωρήθηκε',
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+    """)
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS order_items (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            order_id INTEGER NOT NULL,
+            product_id INTEGER NOT NULL,
+            quantity INTEGER NOT NULL CHECK(quantity > 0),
+            unit_price REAL NOT NULL CHECK(unit_price > 0),
+            FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE,
             FOREIGN KEY (product_id) REFERENCES products(id)
         );
     """)
@@ -165,16 +174,22 @@ def init_database():
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
         """, sample_products)
 
+        # Δοκιμαστική παραγγελία #1
         cursor.execute("""
             INSERT INTO orders (
-                product_id, quantity, customer_name, customer_email,
-                customer_phone, shipping_address, shipping_cost, total_price
+                customer_name, customer_email, customer_phone,
+                shipping_address, shipping_cost, total_price
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+            VALUES (?, ?, ?, ?, ?, ?);
         """, (
-            1, 1, "Νίκος Παπαδόπουλος", "nikos.p@example.gr",
-            "6971234567", "Λεωφ. Θηβών 120, Περιστέρι", 0.0, 489.00
+            "Νίκος Παπαδόπουλος", "nikos.p@example.gr", "6971234567",
+            "Λεωφ. Θηβών 120, Περιστέρι", 0.0, 489.00
         ))
+        sample_order_id = cursor.lastrowid
+        cursor.execute("""
+            INSERT INTO order_items (order_id, product_id, quantity, unit_price)
+            VALUES (?, ?, ?, ?);
+        """, (sample_order_id, 1, 1, 489.00))
 
     conn.commit()
     conn.close()

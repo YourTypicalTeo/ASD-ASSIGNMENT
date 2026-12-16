@@ -31,7 +31,7 @@ def robots_txt():
     return Response("User-agent: *\nAllow: /\n", mimetype="text/plain")
 
 
-# 1. GET /api/products -> Αναζήτηση, φιλτράρισμα & ταξινόμηση προϊόντων (Εργασία 1)
+# 1. GET /api/products -> Αναζήτηση, φιλτράρισμα & ταξινόμηση προϊόντων
 @app.route("/api/products", methods=["GET"])
 def get_products():
     search = request.args.get("search", "").strip()
@@ -81,72 +81,92 @@ def get_products():
     return jsonify({"products": products, "count": len(products)}), 200
 
 
-# 2. POST /api/orders -> Υποβολή νέας παραγγελίας με έλεγχο αποθέματος (Εργασία 2)
+# 2. POST /api/orders -> Υποβολή παραγγελίας με ένα ή περισσότερα ποδήλατα
 @app.route("/api/orders", methods=["POST"])
 def create_order():
     data = request.get_json(silent=True)
     if not data:
         return jsonify({"error": "Δεν εστάλησαν έγκυρα δεδομένα JSON."}), 400
 
-    product_id = data.get("product_id")
-    quantity = data.get("quantity", 1)
+    # Υποστηρίζει λίστα items: [{product_id, quantity}, ...] (και fallback για 1 προϊόν)
+    raw_items = data.get("items")
+    if raw_items is None and "product_id" in data:
+        raw_items = [{"product_id": data.get("product_id"), "quantity": data.get("quantity", 1)}]
+
+    if not isinstance(raw_items, list) or len(raw_items) == 0:
+        return jsonify({"error": "Το καλάθι σας είναι άδειο. Προσθέστε τουλάχιστον ένα ποδήλατο."}), 400
+
     customer_name = str(data.get("customer_name", "")).strip()
     customer_email = str(data.get("customer_email", "")).strip()
     customer_phone = str(data.get("customer_phone", "")).strip()
     shipping_address = str(data.get("shipping_address", "")).strip()
 
-    if not isinstance(product_id, int):
-        return jsonify({"error": "Επιλέξτε ένα έγκυρο ποδήλατο."}), 400
-
-    if not isinstance(quantity, int) or quantity < 1 or quantity > 10:
-        return jsonify({"error": "Η ποσότητα πρέπει να είναι ακέραιος από 1 έως 10."}), 400
-
     if len(customer_name) < 3:
         return jsonify({"error": "Παρακαλώ εισάγετε πλήρες ονοματεπώνυμο (τουλάχιστον 3 χαρακτήρες)."}), 400
-
     if not EMAIL_REGEX.match(customer_email):
         return jsonify({"error": "Παρακαλώ εισάγετε έγκυρη διεύθυνση email."}), 400
-
     if not PHONE_REGEX.match(customer_phone):
         return jsonify({"error": "Παρακαλώ εισάγετε έγκυρο τηλέφωνο επικοινωνίας (8-15 ψηφία)."}), 400
-
     if len(shipping_address) < 5:
         return jsonify({"error": "Παρακαλώ εισάγετε πλήρη διεύθυνση αποστολής."}), 400
 
+    # Συγχώνευση τυχόν διπλότυπων product_id και έλεγχος ποσοτήτων
+    merged_items = {}
+    for entry in raw_items:
+        if not isinstance(entry, dict):
+            return jsonify({"error": "Μη έγκυρη μορφή προϊόντος στο καλάθι."}), 400
+        pid = entry.get("product_id")
+        qty = entry.get("quantity", 1)
+        if not isinstance(pid, int) or isinstance(pid, bool):
+            return jsonify({"error": "Επιλέξτε έγκυρα ποδήλατα."}), 400
+        if not isinstance(qty, int) or isinstance(qty, bool) or qty < 1 or qty > 10:
+            return jsonify({"error": "Η ποσότητα κάθε προϊόντος πρέπει να είναι από 1 έως 10."}), 400
+        merged_items[pid] = merged_items.get(pid, 0) + qty
+
     conn = get_db_connection()
-    product = conn.execute("SELECT * FROM products WHERE id = ?;", (product_id,)).fetchone()
+    validated_lines = []
+    subtotal = 0.0
 
-    if not product:
-        conn.close()
-        return jsonify({"error": "Το επιλεγμένο προϊόν δεν βρέθηκε."}), 404
+    for pid, qty in merged_items.items():
+        product = conn.execute("SELECT * FROM products WHERE id = ?;", (pid,)).fetchone()
+        if not product:
+            conn.close()
+            return jsonify({"error": f"Το προϊόν #{pid} δεν βρέθηκε."}), 404
+        if product["stock"] < qty:
+            conn.close()
+            return jsonify({
+                "error": f"Ανεπαρκές απόθεμα για το {product['name']} (διαθέσιμα: {product['stock']} τεμ.)."
+            }), 400
+        subtotal += product["price"] * qty
+        validated_lines.append((pid, qty, product["price"]))
 
-    if product["stock"] < quantity:
-        conn.close()
-        return jsonify({
-            "error": f"Ανεπαρκές απόθεμα για το {product['name']} (διαθέσιμα: {product['stock']} τεμ.)."
-        }), 400
-
-    subtotal = round(product["price"] * quantity, 2)
+    subtotal = round(subtotal, 2)
     shipping_cost = 0.0 if subtotal >= 100.0 else 10.0
     total_price = round(subtotal + shipping_cost, 2)
 
     cursor = conn.cursor()
     cursor.execute("""
         INSERT INTO orders (
-            product_id, quantity, customer_name, customer_email,
-            customer_phone, shipping_address, shipping_cost, total_price
+            customer_name, customer_email, customer_phone,
+            shipping_address, shipping_cost, total_price
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+        VALUES (?, ?, ?, ?, ?, ?);
     """, (
-        product_id, quantity, customer_name, customer_email,
-        customer_phone, shipping_address, shipping_cost, total_price
+        customer_name, customer_email, customer_phone,
+        shipping_address, shipping_cost, total_price
     ))
     order_id = cursor.lastrowid
 
-    cursor.execute(
-        "UPDATE products SET stock = stock - ? WHERE id = ?;",
-        (quantity, product_id)
-    )
+    for pid, qty, unit_price in validated_lines:
+        cursor.execute("""
+            INSERT INTO order_items (order_id, product_id, quantity, unit_price)
+            VALUES (?, ?, ?, ?);
+        """, (order_id, pid, qty, unit_price))
+        cursor.execute(
+            "UPDATE products SET stock = stock - ? WHERE id = ?;",
+            (qty, pid)
+        )
+
     conn.commit()
     conn.close()
 
@@ -154,26 +174,32 @@ def create_order():
         "message": "Η παραγγελία σας καταχωρήθηκε επιτυχώς!",
         "order_id": order_id,
         "total_price": total_price,
-        "shipping_cost": shipping_cost
+        "shipping_cost": shipping_cost,
+        "items_count": sum(qty for _, qty, _ in validated_lines)
     }), 201
 
 
-# 3. GET /api/orders/<id> -> Αναζήτηση παραγγελίας με κωδικό
+# 3. GET /api/orders/<id> -> Ανάκτηση παραγγελίας μαζί με όλα τα ποδήλατά της
 @app.route("/api/orders/<int:order_id>", methods=["GET"])
 def get_order(order_id):
     conn = get_db_connection()
-    order = conn.execute("""
-        SELECT o.*, p.name AS product_name, p.brand AS product_brand
-        FROM orders o
-        JOIN products p ON o.product_id = p.id
-        WHERE o.id = ?;
-    """, (order_id,)).fetchone()
-    conn.close()
-
+    order = conn.execute("SELECT * FROM orders WHERE id = ?;", (order_id,)).fetchone()
     if not order:
+        conn.close()
         return jsonify({"error": f"Δεν βρέθηκε παραγγελία με κωδικό #{order_id}."}), 404
 
-    return jsonify({"order": dict(order)}), 200
+    items = conn.execute("""
+        SELECT oi.product_id, oi.quantity, oi.unit_price,
+               p.name AS product_name, p.brand AS product_brand
+        FROM order_items oi
+        JOIN products p ON oi.product_id = p.id
+        WHERE oi.order_id = ?;
+    """, (order_id,)).fetchall()
+    conn.close()
+
+    order_dict = dict(order)
+    order_dict["items"] = [dict(row) for row in items]
+    return jsonify({"order": order_dict}), 200
 
 
 # 4. PUT /api/orders/<id> -> Τροποποίηση διεύθυνσης ή τηλεφώνου παραγγελίας
@@ -188,7 +214,6 @@ def update_order(order_id):
 
     if len(shipping_address) < 5:
         return jsonify({"error": "Η νέα διεύθυνση πρέπει να έχει τουλάχιστον 5 χαρακτήρες."}), 400
-
     if not PHONE_REGEX.match(customer_phone):
         return jsonify({"error": "Μη έγκυρο τηλέφωνο επικοινωνίας."}), 400
 
@@ -209,19 +234,26 @@ def update_order(order_id):
     return jsonify({"message": f"Τα στοιχεία της παραγγελίας #{order_id} ενημερώθηκαν."}), 200
 
 
-# 5. DELETE /api/orders/<id> -> Ακύρωση παραγγελίας & επαναφορά αποθέματος
+# 5. DELETE /api/orders/<id> -> Ακύρωση παραγγελίας & επαναφορά αποθέματος όλων των προϊόντων
 @app.route("/api/orders/<int:order_id>", methods=["DELETE"])
 def delete_order(order_id):
     conn = get_db_connection()
-    order = conn.execute("SELECT * FROM orders WHERE id = ?;", (order_id,)).fetchone()
+    order = conn.execute("SELECT id FROM orders WHERE id = ?;", (order_id,)).fetchone()
     if not order:
         conn.close()
         return jsonify({"error": f"Δεν βρέθηκε παραγγελία #{order_id}."}), 404
 
-    conn.execute(
-        "UPDATE products SET stock = stock + ? WHERE id = ?;",
-        (order["quantity"], order["product_id"])
-    )
+    items = conn.execute(
+        "SELECT product_id, quantity FROM order_items WHERE order_id = ?;",
+        (order_id,)
+    ).fetchall()
+
+    for item in items:
+        conn.execute(
+            "UPDATE products SET stock = stock + ? WHERE id = ?;",
+            (item["quantity"], item["product_id"])
+        )
+
     conn.execute("DELETE FROM orders WHERE id = ?;", (order_id,))
     conn.commit()
     conn.close()
@@ -231,7 +263,7 @@ def delete_order(order_id):
     }), 200
 
 
-# 6. POST /api/inquiries -> Υποβολή μηνύματος επικοινωνίας (Εργασία 3)
+# 6. POST /api/inquiries -> Υποβολή μηνύματος επικοινωνίας
 @app.route("/api/inquiries", methods=["POST"])
 def create_inquiry():
     data = request.get_json(silent=True)
