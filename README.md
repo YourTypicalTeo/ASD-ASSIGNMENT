@@ -11,3 +11,4 @@ QASE TESTS: https://app.qase.io/public/report/200f60686d68782361407d6a7e530fa652
 ```bash
 pip install -r requirements.txt && python init_db.py
 python app.py
+ Live app URL Render https://demertzidis-bikes.onrender.com
